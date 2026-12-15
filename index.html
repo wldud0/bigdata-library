@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<title>빅데이터연구실 도서 대여시스템</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<base target="_top">
+<style>
+  :root {
+    --ink: #1f2a37; --muted: #6b7280; --line: #e3e6ea; --bg: #f6f7f9; --card: #ffffff;
+    --accent: #1f5f8b; --accent-ink: #ffffff;
+    --ok-bg: #dcefd9; --ok-ink: #24602a;
+    --out-bg: #d6e6f5; --out-ink: #1d4f7a;
+    --late-bg: #f6d5d5; --late-ink: #8f2424;
+    --off-bg: #e6e6e6; --off-ink: #555555;
+  }
+  * { box-sizing: border-box; }
+  /* 휴대폰 브라우저가 글자를 임의로 키우거나 줄이지 않도록 고정합니다. */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    font-size: 15px; line-height: 1.5; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 6px 20px 0; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0 0 12px; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { border: 0; background: none; padding: 10px 14px; font: inherit; color: var(--muted);
+    border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; flex: none; }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  main { padding: 18px 20px 60px; }
+  .search { width: 100%; padding: 11px 14px; font: inherit; font-size: 16px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--card); margin-bottom: 14px; }
+  .search:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .item { min-width: 0; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; display: flex; gap: 14px; align-items: center; }
+  .cover { flex: none; width: 52px; height: 74px; border-radius: 4px; overflow: hidden;
+    background: #e9ecf1; border: 1px solid var(--line); display: flex; align-items: center;
+    justify-content: center; color: #9aa3af; font-size: 20px; font-weight: 600; }
+  .cover { position: relative; }
+  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: #e9ecf1; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .title { font-weight: 600; word-break: keep-all; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item .meta { color: var(--muted); font-size: 13px; margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px;
+    font-weight: 600; white-space: nowrap; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok-ink); }
+  .pill.out { background: var(--out-bg); color: var(--out-ink); }
+  .pill.late { background: var(--late-bg); color: var(--late-ink); }
+  .pill.off { background: var(--off-bg); color: var(--off-ink); }
+  .btns { display: flex; gap: 6px; }
+  .side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  button.act { border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
+    padding: 7px 14px; border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  button.act.ghost { background: var(--card); color: var(--accent); }
+  button:disabled { opacity: .55; cursor: default; }
+  .banner { background: var(--late-bg); color: var(--late-ink); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+  .empty, .loading { color: var(--muted); padding: 30px 0; text-align: center; }
+  .note { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  dialog { border: 0; border-radius: 12px; padding: 0; width: min(420px, calc(100% - 32px));
+    box-shadow: 0 10px 40px rgba(0,0,0,.25); color: var(--ink); }
+  dialog::backdrop { background: rgba(20,28,38,.45); }
+  .dlg { padding: 20px; }
+  .dlg h2 { margin: 0 0 4px; font-size: 17px; }
+  .dlg .book { color: var(--muted); font-size: 14px; margin: 0 0 14px; overflow-wrap: anywhere; }
+  .dlg label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .dlg input { width: 100%; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; }
+  .dlg .link { border: 0; background: none; padding: 0; margin-top: 8px; font: inherit; font-size: 13px;
+    color: var(--accent); text-decoration: underline; cursor: pointer; }
+  .dlg .link:disabled { opacity: .55; cursor: default; }
+  .dlg .ok { font-size: 13px; color: var(--ok-ink); margin: 10px 0 0; }
+  .dlg .hint { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .dlg .err { font-size: 13px; color: var(--late-ink); margin: 10px 0 0; min-height: 1.2em; }
+  .dlg .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; }
+  @media (max-width: 560px) {
+    header { padding: 4px 14px 0; }
+    main { padding: 14px 14px 60px; }
+    .item { padding: 12px; gap: 10px; }
+    .cover { width: 44px; height: 62px; }
+    .btns { flex-direction: column; }
+    button.act { padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-books" aria-selected="true">도서 목록</button>
+      <button class="tab" role="tab" id="tab-loans" aria-selected="false">현재 대출</button>
+      <button class="tab" role="tab" id="tab-holds" aria-selected="false">대여 희망</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section id="view-books">
+      <input class="search" id="search" type="search" placeholder="도서명, 저자, 출판사로 찾기" aria-label="도서 찾기">
+      <div class="banner" id="banner" role="alert" hidden></div>
+      <div class="list" id="book-list"></div>
+    </section>
+    <section id="view-loans" hidden>
+      <p class="note">지금 대출 중인 책입니다. 반납하면 이 목록에서 사라집니다.</p>
+      <div class="list" id="loan-list"></div>
+    </section>
+    <section id="view-holds" hidden>
+      <p class="note">책이 반납되기를 기다리는 신청입니다. 같은 책은 먼저 신청한 순서대로 안내됩니다.</p>
+      <div class="list" id="hold-list"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form class="dlg" id="dlg-form" novalidate>
+    <input type="hidden" name="action" id="f-action">
+    <input type="hidden" name="title" id="f-title">
+    <h2 id="dlg-title"></h2>
+    <p class="book" id="dlg-book"></p>
+    <label for="f-name" id="l-name">이름</label>
+    <input id="f-name" name="name" maxlength="40" autocomplete="name" required>
+    <label for="f-pin" id="l-pin">비밀번호 (숫자 4자리)</label>
+    <input id="f-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+    <button type="button" class="link" id="forgot" hidden>비밀번호를 잊으셨나요? (한 번만 가능)</button>
+    <div id="email-box">
+      <label for="f-email">이메일 (선택, 비밀번호 찾기에 사용)</label>
+      <input id="f-email" type="email" maxlength="100" autocomplete="email">
+    </div>
+    <div id="contact-box">
+      <label for="f-contact">연락처 (선택)</label>
+      <input id="f-contact" name="contact" maxlength="40" autocomplete="tel">
+    </div>
+    <p class="hint" id="dlg-hint"></p>
+    <p class="ok" id="dlg-ok-msg" role="status" hidden></p>
+    <p class="err" id="dlg-err" role="alert"></p>
+    <div class="row">
+      <button type="button" class="act ghost" id="dlg-cancel">취소</button>
+      <button type="submit" class="act" id="dlg-ok">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+  // 구글 Apps Script 웹 앱 주소입니다. 배포 주소가 바뀌면 이 줄만 고치세요.
+  var API_URL = 'https://script.google.com/macros/s/AKfycby_JuQuDPEX_00uPc6_ijXNnezaM57FXXwtvWbnHlZPkTGyuTiayfK3Pmm4xoDmB1rG/exec';
+
+  var state = { books: [], loans: [], holds: [], loanDays: 14 };
+  var loaded = false;
+  var pending = null; // { kind: 'borrow' | 'return' | 'hold', title: '...' }
+
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+
+  // 표지 칸. 그림 주소가 없거나 불러오지 못하면 제목 첫 글자를 보여 줍니다.
+  function coverBox(title, url) {
+    var box = el('div', 'cover', title.charAt(0));
+    box.setAttribute('aria-hidden', 'true');
+    if (url && /^https:\/\//.test(url)) {
+      // 그림은 글자 위에 겹쳐 놓습니다. 불러오지 못하면 그림만 지워져 글자가 보입니다.
+      var img = document.createElement('img');
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', function () { img.remove(); });
+      img.src = url;
+      box.appendChild(img);
+    }
+    return box;
+  }
+
+  // 그 책을 기다리는 사람 이름을 신청 순서대로 돌려줍니다.
+  function waiters(title) {
+    return (state.holds || []).filter(function (x) { return x.title === title; })
+      .map(function (x) { return x.name; });
+  }
+
+  function waitText(title) {
+    var names = waiters(title);
+    return names.length ? '대여 희망 ' + names.length + '명: ' + names.join(', ') : '';
+  }
+
+  function pillClass(status) {
+    if (status === '보유') return 'ok';
+    if (status === '대출중') return 'out';
+    if (status === '연체') return 'late';
+    return 'off';
+  }
+
+  function savedName() {
+    try { return localStorage.getItem('borrowerName') || ''; } catch (e) { return ''; }
+  }
+  function savedEmail() {
+    try { return localStorage.getItem('borrowerEmail') || ''; } catch (e) { return ''; }
+  }
+  function saveEmail(v) {
+    try { if (v) localStorage.setItem('borrowerEmail', v); } catch (e) { /* 저장이 안 되어도 계속 씁니다 */ }
+  }
+  function saveName(n) {
+    try { localStorage.setItem('borrowerName', n); } catch (e) { /* 저장이 안 되어도 계속 씁니다 */ }
+  }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }
+
+  function renderBooks() {
+    var q = $('search').value.trim().toLowerCase();
+    var box = $('book-list');
+    box.textContent = '';
+    if (!loaded) {
+      box.appendChild(el('div', 'loading', '불러오는 중입니다'));
+      return;
+    }
+    var shown = state.books.filter(function (b) {
+      if (!q) return true;
+      return (b.title + ' ' + b.author + ' ' + b.publisher).toLowerCase().indexOf(q) >= 0;
+    });
+    if (!shown.length) {
+      box.appendChild(el('div', 'empty', q ? '찾는 책이 없습니다.' : '등록된 책이 없습니다.'));
+      return;
+    }
+    shown.forEach(function (b) {
+      var item = el('div', 'item');
+      item.appendChild(coverBox(b.title, b.cover));
+      var info = el('div', 'info');
+      var tEl = el('div', 'title', b.title); tEl.title = b.title; info.appendChild(tEl);
+      var meta = [b.author, b.publisher, b.location].filter(Boolean).join(' · ');
+      info.appendChild(el('div', 'meta', meta));
+      if (waitText(b.title)) info.appendChild(el('div', 'meta', waitText(b.title)));
+      item.appendChild(info);
+
+      var side = el('div', 'side');
+      side.appendChild(el('span', 'pill ' + pillClass(b.status), b.status));
+      if (b.status === '보유') {
+        var borrow = el('button', 'act', '대출하기');
+        borrow.addEventListener('click', function () { openDialog('borrow', b.title); });
+        side.appendChild(borrow);
+      } else if (b.status === '대출중' || b.status === '연체') {
+        var hold = el('button', 'act ghost', '대여 희망');
+        hold.addEventListener('click', function () { openDialog('hold', b.title); });
+        side.appendChild(hold);
+      }
+      item.appendChild(side);
+      box.appendChild(item);
+    });
+  }
+
+  function renderLoans() {
+    var box = $('loan-list');
+    box.textContent = '';
+    if (!state.loans.length) {
+      box.appendChild(el('div', 'empty', '현재 대출 중인 책이 없습니다.'));
+      return;
+    }
+    state.loans.forEach(function (l) {
+      var item = el('div', 'item');
+      var book = state.books.filter(function (b) { return b.title === l.title; })[0];
+      item.appendChild(coverBox(l.title, book ? book.cover : ''));
+      var info = el('div', 'info');
+      info.appendChild(el('div', 'title', l.title));
+      info.appendChild(el('div', 'meta', '대출자 ' + l.borrower + ' · 대출일 ' + l.loanDate));
+      info.appendChild(el('div', 'meta', '반납예정일 ' + l.dueDate));
+      info.appendChild(el('div', 'meta', waitText(l.title) || '대여 희망 없음'));
+      item.appendChild(info);
+      var side = el('div', 'side');
+      var st = l.status || '대출중';
+      side.appendChild(el('span', 'pill ' + pillClass(st), st));
+      var ret = el('button', 'act', '반납하기');
+      ret.addEventListener('click', function () { openDialog('return', l.title); });
+      var btns = el('div', 'btns');
+      var hold = el('button', 'act ghost', '대여 희망');
+      hold.addEventListener('click', function () { openDialog('hold', l.title); });
+      btns.appendChild(hold);
+      btns.appendChild(ret);
+      side.appendChild(btns);
+      item.appendChild(side);
+      box.appendChild(item);
+    });
+  }
+
+  function renderHolds() {
+    var box = $('hold-list');
+    box.textContent = '';
+    var list = state.holds || [];
+    if (!list.length) {
+      box.appendChild(el('div', 'empty', '대여 희망 신청이 없습니다.'));
+      return;
+    }
+    var order = {};
+    list.forEach(function (x) {
+      order[x.title] = (order[x.title] || 0) + 1;
+      var item = el('div', 'item');
+      var book = state.books.filter(function (b) { return b.title === x.title; })[0];
+      item.appendChild(coverBox(x.title, book ? book.cover : ''));
+      var info = el('div', 'info');
+      info.appendChild(el('div', 'title', x.title));
+      info.appendChild(el('div', 'meta', '신청자 ' + x.name + ' · 대기 ' + order[x.title] + '번째'));
+      info.appendChild(el('div', 'meta', '신청일 ' + x.date));
+      item.appendChild(info);
+      var side = el('div', 'side');
+      var cancel = el('button', 'act ghost', '신청 취소');
+      cancel.addEventListener('click', function () { openDialog('cancel', x.title); });
+      side.appendChild(cancel);
+      item.appendChild(side);
+      box.appendChild(item);
+    });
+  }
+
+  function render() { renderBooks(); renderLoans(); renderHolds(); }
+
+  function openDialog(kind, title) {
+    pending = { kind: kind, title: title };
+    var titles = { borrow: '대출하기', 'return': '반납하기', hold: '대여 희망 신청', cancel: '대여 희망 취소' };
+    var hints = {
+      borrow: '오늘부터 ' + state.loanDays + '일간 대출됩니다. 여기서 정한 비밀번호는 반납할 때 필요합니다. 관리자가 볼 수 있으니 다른 곳에서 쓰는 번호는 피해 주세요.',
+      'return': '빌릴 때 적은 이름과 비밀번호가 같아야 반납됩니다.',
+      hold: '책이 반납되면 관리자가 연락드립니다. 여기서 정한 비밀번호는 취소할 때 필요합니다. 관리자가 볼 수 있으니 다른 곳에서 쓰는 번호는 피해 주세요.',
+      cancel: '신청할 때 적은 이름과 비밀번호가 같아야 취소됩니다.'
+    };
+    $('dlg-title').textContent = titles[kind];
+    $('dlg-book').textContent = title;
+    $('dlg-hint').textContent = hints[kind];
+    $('dlg-err').textContent = '';
+    $('l-name').textContent = kind === 'return' ? '대출자 이름' : (kind === 'cancel' ? '신청자 이름' : '이름');
+    $('contact-box').hidden = kind !== 'hold';
+    $('f-name').value = savedName();
+    $('f-contact').value = '';
+    $('f-pin').value = '';
+    var setting = kind === 'borrow' || kind === 'hold';
+    $('email-box').hidden = !setting;
+    $('f-email').value = setting ? savedEmail() : '';
+    $('forgot').hidden = setting;
+    $('forgot').disabled = false;
+    $('dlg-ok-msg').hidden = true;
+    $('l-pin').textContent = (kind === 'borrow' || kind === 'hold') ? '비밀번호 정하기 (숫자 4자리)' : '비밀번호 (숫자 4자리)';
+    setBusy(false);
+    $('dlg').showModal();
+    $('f-name').focus();
+  }
+
+  function setBusy(busy) {
+    $('dlg-ok').disabled = busy;
+    $('dlg-cancel').disabled = busy;
+    $('dlg-ok').textContent = busy ? '처리 중' : '확인';
+  }
+
+  $('dlg-cancel').addEventListener('click', function () { $('dlg').close(); });
+
+  function showError(msg) {
+    $('banner').textContent = msg;
+    $('banner').hidden = false;
+  }
+
+  // 구글 로그인 정보를 보내지 않고 부릅니다. 계정이 여러 개 로그인되어 있어도 영향을 받지 않습니다.
+  function callApi(body) {
+    var options = body
+      ? { method: 'POST', credentials: 'omit', redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }
+      : { method: 'GET', credentials: 'omit', redirect: 'follow' };
+    var url = body ? API_URL : API_URL + '?api=1&t=' + Date.now();
+    return fetch(url, options).then(function (res) {
+      if (!res.ok) throw new Error('서버 응답 오류 (' + res.status + ')');
+      return res.json();
+    });
+  }
+
+  function load() {
+    callApi(null).then(function (r) {
+      if (!r.ok) throw new Error(r.error || '불러오지 못했습니다.');
+      state = r.data;
+      loaded = true;
+      $('banner').hidden = true;
+      render();
+    }).catch(function (err) {
+      loaded = true;
+      render();
+      showError('도서 목록을 불러오지 못했습니다. 새로고침해 주세요. (' + (err.message || err) + ')');
+    });
+  }
+
+  $('dlg-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('f-name').value.trim();
+    if (!pending || !name) {
+      $('dlg-err').textContent = '이름을 적어 주세요.';
+      return;
+    }
+    var pin = $('f-pin').value.trim();
+    if (!/^[0-9]{4}$/.test(pin)) {
+      $('dlg-err').textContent = '비밀번호는 숫자 4자리로 적어 주세요.';
+      return;
+    }
+    var job = pending;
+    setBusy(true);
+    $('dlg-err').textContent = '';
+    var email = $('f-email').value.trim();
+    callApi({ action: job.kind, title: job.title, name: name, pin: pin, email: email, contact: $('f-contact').value.trim() })
+      .then(function (r) {
+        if (r.data) { state = r.data; render(); }
+        if (!r.ok) {
+          setBusy(false);
+          $('dlg-err').textContent = r.error || '처리하지 못했습니다.';
+          return;
+        }
+        saveName(name);
+        saveEmail(email);
+        $('dlg').close();
+        toast(r.message);
+      })
+      .catch(function (err) {
+        setBusy(false);
+        $('dlg-err').textContent = '연결하지 못했습니다. 잠시 후 다시 시도해 주세요. (' + (err.message || err) + ')';
+      });
+  });
+
+  $('forgot').addEventListener('click', function () {
+    if (!pending) return;
+    var name = $('f-name').value.trim();
+    $('dlg-ok-msg').hidden = true;
+    if (!name) { $('dlg-err').textContent = '이름을 먼저 적어 주세요.'; return; }
+    $('dlg-err').textContent = '';
+    $('forgot').disabled = true;
+    callApi({ action: 'remind', kind: pending.kind, title: pending.title, name: name })
+      .then(function (r) {
+        $('forgot').disabled = false;
+        if (!r.ok) { $('dlg-err').textContent = r.error || '보내지 못했습니다.'; return; }
+        $('dlg-ok-msg').textContent = r.message;
+        $('dlg-ok-msg').hidden = false;
+      })
+      .catch(function (err) {
+        $('forgot').disabled = false;
+        $('dlg-err').textContent = '연결하지 못했습니다. 잠시 후 다시 시도해 주세요. (' + (err.message || err) + ')';
+      });
+  });
+
+  function selectTab(which) {
+    ['books', 'loans', 'holds'].forEach(function (name) {
+      $('tab-' + name).setAttribute('aria-selected', name === which ? 'true' : 'false');
+      $('view-' + name).hidden = name !== which;
+    });
+  }
+  $('tab-books').addEventListener('click', function () { selectTab('books'); });
+  $('tab-loans').addEventListener('click', function () { selectTab('loans'); });
+  $('tab-holds').addEventListener('click', function () { selectTab('holds'); });
+  $('search').addEventListener('input', renderBooks);
+
+  render();
+  load();
+</script>
+</body>
+</html>
